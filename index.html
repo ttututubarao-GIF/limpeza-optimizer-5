@@ -1,0 +1,435 @@
+```html
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#080b16">
+
+<title>Limpeza Optimizer 5.0</title>
+
+<style>
+*{box-sizing:border-box}
+
+body{
+margin:0;
+padding:20px;
+background:#080b16;
+color:white;
+font-family:Arial,sans-serif;
+}
+
+.container{
+max-width:900px;
+margin:auto;
+}
+
+header{
+text-align:center;
+padding:25px;
+}
+
+h1{
+color:#35e69a;
+font-size:30px;
+}
+
+.card{
+background:#141b2d;
+border:1px solid #26334d;
+border-radius:16px;
+padding:20px;
+margin-bottom:18px;
+}
+
+button{
+border:0;
+border-radius:9px;
+padding:14px;
+margin:5px 3px;
+background:#25d98b;
+color:#06140e;
+font-weight:bold;
+cursor:pointer;
+}
+
+button:hover{
+filter:brightness(1.15);
+}
+
+.secondary{
+background:#293751;
+color:white;
+}
+
+.danger{
+background:#ff4d5e;
+color:white;
+}
+
+.arquivo{
+background:#202b40;
+padding:12px;
+border-radius:9px;
+margin-top:9px;
+display:flex;
+gap:10px;
+align-items:center;
+overflow-wrap:anywhere;
+}
+
+.arquivo span{
+flex:1;
+}
+
+.info{
+color:#aab8ce;
+font-size:13px;
+}
+
+#mensagem{
+color:#35e69a;
+}
+
+.progress{
+background:#293751;
+height:12px;
+border-radius:20px;
+overflow:hidden;
+margin-top:15px;
+}
+
+#barra{
+width:0%;
+height:100%;
+background:#35e69a;
+transition:width .2s;
+}
+
+footer{
+text-align:center;
+color:#8492a8;
+padding:20px;
+}
+
+@media(max-width:500px){
+body{padding:10px}
+button{width:100%;margin:5px 0}
+h1{font-size:25px}
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+<header>
+<h1>🧹 Limpeza Optimizer</h1>
+<p>Gerenciador inteligente de arquivos</p>
+</header>
+
+<section class="card">
+
+<h2>📁 SELECIONAR PASTA</h2>
+
+<button onclick="escolherPasta()">ESCOLHER PASTA</button>
+
+<button class="secondary" onclick="atualizarLista()">ATUALIZAR</button>
+
+<p id="mensagem">Nenhuma pasta selecionada.</p>
+
+</section>
+
+<section class="card">
+
+<h2>📊 ARMAZENAMENTO</h2>
+
+<p>Arquivos: <strong id="total">0</strong></p>
+
+<p>Tamanho total: <strong id="tamanho">0 KB</strong></p>
+
+<p>Selecionados: <strong id="selecionados">0</strong></p>
+
+</section>
+
+<section class="card">
+
+<h2>🗂️ ARQUIVOS</h2>
+
+<button class="secondary" onclick="selecionarTodos(true)">SELECIONAR TODOS</button>
+
+<button class="secondary" onclick="selecionarTodos(false)">DESMARCAR TODOS</button>
+
+<button class="danger" onclick="excluirSelecionados()">🗑️ EXCLUIR SELECIONADOS</button>
+
+<div class="progress">
+<div id="barra"></div>
+</div>
+
+<div id="lista">
+<p class="info">Escolha uma pasta para começar.</p>
+</div>
+
+</section>
+
+<footer>
+Limpeza Optimizer © 2026<br>
+Versão 5.0
+</footer>
+
+</div>
+
+<script>
+
+let pasta=null;
+let arquivos=[];
+let analisando=false;
+
+function formatar(bytes){
+
+if(bytes<1024){
+return bytes+" bytes";
+}
+
+if(bytes<1024*1024){
+return (bytes/1024).toFixed(2)+" KB";
+}
+
+return (bytes/(1024*1024)).toFixed(2)+" MB";
+
+}
+
+async function escolherPasta(){
+
+try{
+
+if(!window.showDirectoryPicker){
+alert("Abra no Google Chrome ou Microsoft Edge no computador.");
+return;
+}
+
+pasta=await window.showDirectoryPicker({
+mode:"readwrite"
+});
+
+document.getElementById("mensagem").textContent=
+"Analisando pasta...";
+
+await atualizarLista();
+
+}catch(e){
+
+document.getElementById("mensagem").textContent=
+"Seleção cancelada.";
+
+}
+
+}
+
+async function procurarArquivos(diretorio,caminho=""){
+
+for await(const [nome,handle] of diretorio.entries()){
+
+const caminhoCompleto=caminho
+? caminho+"/"+nome
+: nome;
+
+if(handle.kind==="file"){
+
+const arquivo=await handle.getFile();
+
+arquivos.push({
+nome:nome,
+caminho:caminhoCompleto,
+handle:handle,
+tamanho:arquivo.size
+});
+
+}
+
+if(handle.kind==="directory"){
+
+await procurarArquivos(handle,caminhoCompleto);
+
+}
+
+}
+
+}
+
+async function atualizarLista(){
+
+if(!pasta)return;
+
+if(analisando)return;
+
+analisando=true;
+
+arquivos=[];
+
+document.getElementById("lista").innerHTML=
+"<p>Procurando arquivos...</p>";
+
+document.getElementById("barra").style.width="20%";
+
+try{
+
+await procurarArquivos(pasta);
+
+document.getElementById("barra").style.width="100%";
+
+mostrarArquivos();
+
+document.getElementById("mensagem").textContent=
+"Análise concluída! Arquivos encontrados: "+arquivos.length;
+
+}catch(e){
+
+document.getElementById("mensagem").textContent=
+"Não foi possível ler todos os arquivos.";
+
+}
+
+analisando=false;
+
+}
+
+function mostrarArquivos(){
+
+const lista=document.getElementById("lista");
+
+lista.innerHTML="";
+
+let tamanho=0;
+
+arquivos.forEach((arquivo,index)=>{
+
+tamanho+=arquivo.tamanho;
+
+const item=document.createElement("div");
+item.className="arquivo";
+
+const checkbox=document.createElement("input");
+
+checkbox.type="checkbox";
+checkbox.dataset.index=index;
+checkbox.onchange=contarSelecionados;
+
+const nome=document.createElement("span");
+
+nome.textContent=
+"📄 "+arquivo.caminho+" ("+formatar(arquivo.tamanho)+")";
+
+item.append(checkbox,nome);
+
+lista.appendChild(item);
+
+});
+
+if(arquivos.length===0){
+
+lista.innerHTML="<p>Nenhum arquivo encontrado.</p>";
+
+}
+
+document.getElementById("total").textContent=
+arquivos.length;
+
+document.getElementById("tamanho").textContent=
+formatar(tamanho);
+
+contarSelecionados();
+
+}
+
+function contarSelecionados(){
+
+const quantidade=document.querySelectorAll(
+"#lista input:checked"
+).length;
+
+document.getElementById("selecionados").textContent=
+quantidade;
+
+}
+
+function selecionarTodos(valor){
+
+document.querySelectorAll("#lista input").forEach(c=>{
+c.checked=valor;
+});
+
+contarSelecionados();
+
+}
+
+async function excluirSelecionados(){
+
+if(!pasta){
+alert("Escolha uma pasta primeiro!");
+return;
+}
+
+const marcados=[
+...document.querySelectorAll("#lista input:checked")
+];
+
+if(marcados.length===0){
+alert("Selecione algum arquivo!");
+return;
+}
+
+if(!confirm(
+"Deseja excluir permanentemente "+marcados.length+" arquivo(s)?"
+)){
+return;
+}
+
+let excluidos=0;
+let falhas=0;
+
+for(const checkbox of marcados){
+
+const arquivo=arquivos[
+Number(checkbox.dataset.index)
+];
+
+try{
+
+const partes=arquivo.caminho.split("/");
+
+let diretorio=pasta;
+
+for(let i=0;i<partes.length-1;i++){
+
+diretorio=await diretorio.getDirectoryHandle(
+partes[i]
+);
+
+}
+
+await diretorio.removeEntry(partes[partes.length-1]);
+
+excluidos++;
+
+}catch(e){
+
+falhas++;
+
+}
+
+}
+
+await atualizarLista();
+
+document.getElementById("mensagem").textContent=
+excluidos+" arquivo(s) excluído(s). Falhas: "+falhas;
+
+}
+
+</script>
+
+</body>
+</html>
+```
